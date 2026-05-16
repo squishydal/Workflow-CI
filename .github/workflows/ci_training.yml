@@ -34,10 +34,7 @@ jobs:
           DAGSHUB_USER_TOKEN: ${{ secrets.DAGSHUB_USER_TOKEN }}
         run: |
           cd MLProject
-          mlflow run . --env-manager=local \
-            -P n_estimators=100 \
-            -P max_depth=10 \
-            -P min_samples_split=2
+          mlflow run . --env-manager=local -P n_estimators=100 -P max_depth=10 -P min_samples_split=2
 
       - name: Commit artifacts to repository
         run: |
