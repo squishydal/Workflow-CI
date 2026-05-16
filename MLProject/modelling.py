@@ -2,6 +2,7 @@
 modelling.py
 Melatih model Random Forest untuk Dreaddit stress detection.
 Kompatibel dengan MLflow Project (menerima parameter via argparse).
+Tracking URI diset via MLFLOW_TRACKING_URI environment variable.
 """
 
 import argparse
@@ -16,17 +17,13 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import mlflow
 import mlflow.sklearn
-import dagshub
 
 # ── Args ──────────────────────────────────────────────────────────────────────
 parser = argparse.ArgumentParser()
-parser.add_argument('--n_estimators',     type=int, default=100)
-parser.add_argument('--max_depth',        type=int, default=10)
-parser.add_argument('--min_samples_split',type=int, default=2)
+parser.add_argument('--n_estimators',      type=int, default=100)
+parser.add_argument('--max_depth',         type=int, default=10)
+parser.add_argument('--min_samples_split', type=int, default=2)
 args = parser.parse_args()
-
-# ── DagsHub init ──────────────────────────────────────────────────────────────
-dagshub.init(repo_owner='squishydal', repo_name='Submission', mlflow=True)
 
 # ── Load data ─────────────────────────────────────────────────────────────────
 train_df = pd.read_csv('dreaddit_preprocessing/dreaddit-train-preprocessed.csv')
@@ -40,7 +37,6 @@ y_test  = test_df['label']
 print(f"Train: {X_train.shape}, Test: {X_test.shape}")
 
 # ── Train ─────────────────────────────────────────────────────────────────────
-# MLflow Project sudah create run via MLFLOW_RUN_ID, tidak perlu start_run()
 model = RandomForestClassifier(
     n_estimators=args.n_estimators,
     max_depth=args.max_depth,

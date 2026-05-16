@@ -23,24 +23,21 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install MLflow and dependencies
-        run: |
-          pip install mlflow dagshub scikit-learn pandas numpy matplotlib seaborn
+      - name: Install dependencies
+        run: pip install mlflow scikit-learn pandas numpy matplotlib seaborn
 
       - name: Run MLflow Project
         env:
+          MLFLOW_TRACKING_URI: https://dagshub.com/squishydal/Submission.mlflow
           MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
           MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
-          DAGSHUB_USER_TOKEN: ${{ secrets.DAGSHUB_USER_TOKEN }}
-        run: |
-          cd MLProject
-          mlflow run . --env-manager=local -P n_estimators=100 -P max_depth=10 -P min_samples_split=2
+        run: mlflow run MLProject --env-manager=local -P n_estimators=100 -P max_depth=10 -P min_samples_split=2
 
       - name: Commit artifacts to repository
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add MLProject/mlruns/ MLProject/*.png MLProject/*.txt || true
+          git add MLProject/*.png MLProject/*.txt || true
           git diff --staged --quiet || git commit -m "ci: update model artifacts [skip ci]"
           git push
 
@@ -51,10 +48,15 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build and push Docker image
+        env:
+          MLFLOW_TRACKING_URI: https://dagshub.com/squishydal/Submission.mlflow
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
         run: |
-          cd MLProject
-          mlflow models build-docker \
-            -m "mlruns/0/$(ls mlruns/0 | grep -v meta | tail -1)/artifacts/model" \
-            -n squishydal/dreaddit-stress-model:latest \
-            --enable-mlserver
-          docker push squishydal/dreaddit-stress-model:latest
+          RUN_ID=$(mlflow runs list --experiment-id 0 --order-by "attribute.start_time DESC" --max-results 1 2>/dev/null | grep -oP '[a-f0-9]{32}' | head -1 || echo "")
+          if [ -n "$RUN_ID" ]; then
+            mlflow models build-docker -m "runs:/$RUN_ID/model" -n squishydal/dreaddit-stress-model:latest --enable-mlserver
+            docker push squishydal/dreaddit-stress-model:latest
+          else
+            echo "No run ID found, skipping Docker build"
+          fi
