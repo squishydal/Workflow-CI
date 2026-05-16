@@ -1,0 +1,63 @@
+name: CI Training Pipeline
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'MLProject/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install MLflow and dependencies
+        run: |
+          pip install mlflow dagshub scikit-learn pandas numpy matplotlib seaborn
+
+      - name: Run MLflow Project
+        env:
+          MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+          MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+          DAGSHUB_USER_TOKEN: ${{ secrets.DAGSHUB_USER_TOKEN }}
+        run: |
+          cd MLProject
+          mlflow run . --env-manager=local \
+            -P n_estimators=100 \
+            -P max_depth=10 \
+            -P min_samples_split=2
+
+      - name: Commit artifacts to repository
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add MLProject/mlruns/ MLProject/*.png MLProject/*.txt || true
+          git diff --staged --quiet || git commit -m "ci: update model artifacts [skip ci]"
+          git push
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push Docker image
+        run: |
+          cd MLProject
+          mlflow models build-docker \
+            -m "mlruns/0/$(ls mlruns/0 | grep -v meta | tail -1)/artifacts/model" \
+            -n squishydal/dreaddit-stress-model:latest \
+            --enable-mlserver
+          docker push squishydal/dreaddit-stress-model:latest
