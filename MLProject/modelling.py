@@ -97,8 +97,12 @@ with open('classification_report.txt', 'w') as f:
     f.write(report)
 mlflow.log_artifact('classification_report.txt')
 
-# Log model
-mlflow.sklearn.log_model(model, artifact_path='model')
+# Log dan register model ke registry
+mlflow.sklearn.log_model(
+    model,
+    artifact_path='model',
+    registered_model_name='dreaddit-stress-model'
+)
 
 print("\nClassification Report:")
 print(report)

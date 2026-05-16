@@ -53,18 +53,19 @@ jobs:
           MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
           MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
         run: |
-          RUN_ID=$(python -c "
+          VERSION=$(python -c "
           import mlflow
           client = mlflow.tracking.MlflowClient()
-          exps = client.search_experiments()
-          exp_ids = [e.experiment_id for e in exps]
-          runs = client.search_runs(experiment_ids=exp_ids, order_by=['attribute.start_time DESC'], max_results=1)
-          print(runs[0].info.run_id if runs else '')
+          versions = client.get_latest_versions('dreaddit-stress-model')
+          print(versions[0].version if versions else '')
           ")
-          echo "Run ID: $RUN_ID"
-          if [ -n "$RUN_ID" ]; then
-            mlflow models build-docker -m "runs:/$RUN_ID/model" -n squishydal/dreaddit-stress-model:latest --enable-mlserver
+          echo "Model version: $VERSION"
+          if [ -n "$VERSION" ]; then
+            mlflow models build-docker \
+              -m "models:/dreaddit-stress-model/$VERSION" \
+              -n squishydal/dreaddit-stress-model:latest \
+              --enable-mlserver
             docker push squishydal/dreaddit-stress-model:latest
           else
-            echo "No run ID found, skipping Docker build"
+            echo "No model version found, skipping Docker build"
           fi
